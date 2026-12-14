@@ -5,7 +5,6 @@ import { Icon } from "@/components/ui/Icon";
 import { db } from "@/lib/db";
 import { mediaUrl } from "@/lib/media";
 import { homeData, mediaSummary, myProgress } from "@/lib/queries";
-import { canManagePlans } from "@/lib/roles";
 import { requireMember } from "@/lib/session";
 import { ddayLabel, formatDateTime, formatShort, kst, planPhase } from "@/lib/time";
 import { Calendar } from "./Calendar";
@@ -19,13 +18,13 @@ export async function generateMetadata({ params }: { params: Promise<{ groupId: 
 export default async function GroupHome({ params, searchParams }: { params: Promise<{ groupId: string }>; searchParams: Promise<{ view?: string }> }) {
   const { groupId } = await params;
   const { view } = await searchParams;
-  const { user, group, role } = await requireMember(groupId);
+  const { user, group } = await requireMember(groupId);
   const { upcoming, recent } = await homeData(groupId, user.id);
   const g = `/g/${groupId}`;
   const today = upcoming.find((p) => planPhase(p.startsAt) === "today");
   const next = upcoming.find((p) => planPhase(p.startsAt) === "prep");
   const rest = upcoming.filter((p) => p !== next && p !== today);
-  const canAdd = canManagePlans(role);
+  const canAdd = true; // 모든 멤버가 계획을 만들 수 있음
   const isCalendar = view === "calendar";
 
   // 캘린더용: 앞뒤 넉넉히 계획 목록
@@ -74,7 +73,7 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
         {!next && rest.length === 0 && (
           <div className="flex flex-col items-center gap-1 rounded-[18px] bg-surface px-4 py-8 text-center">
             <span className="text-[15px] font-bold">아직 다가오는 계획이 없어요</span>
-            <span className="text-[13px] text-fg-2">{canAdd ? "+ 버튼으로 첫 계획을 만들어 보세요" : "그룹장이나 작성자가 계획을 만들면 여기에 보여요"}</span>
+            <span className="text-[13px] text-fg-2">{canAdd ? "+ 버튼으로 첫 계획을 만들어 보세요" : ""}</span>
           </div>
         )}
         {next && <NextCard plan={next} href={`${g}/plans/${next.id}`} />}

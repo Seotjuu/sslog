@@ -2,9 +2,13 @@
   "name": "sslog",
   "version": "0.2.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 5000",
     "build": "prisma generate && next build",
+    "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start -p 5000",
     "typecheck": "tsc --noEmit",
     "db:dev": "prisma dev",
@@ -15,6 +19,7 @@
     "@auth/prisma-adapter": "2.11.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@vercel/blob": "2.9.0",
     "next": "16.5.1",
     "next-auth": "5.0.0-beta.32",
     "pg": "8.23.1",

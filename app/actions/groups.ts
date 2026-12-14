@@ -49,19 +49,12 @@ export async function renameGroup(groupId: string, _: FormState, formData: FormD
   return { ok: "그룹 이름을 바꿨어요." };
 }
 
-export async function changeRole(groupId: string, userId: string, role: "WRITER" | "MEMBER") {
-  const ctx = await requireMember(groupId);
-  if (!isLeader(ctx.role) || userId === ctx.user.id) return;
-  await db.membership.update({ where: { userId_groupId: { userId, groupId } }, data: { role } });
-  revalidatePath(`/g/${groupId}/manage`);
-}
-
 export async function transferLeader(groupId: string, userId: string) {
   const ctx = await requireMember(groupId);
   if (!isLeader(ctx.role) || userId === ctx.user.id) return;
   await db.$transaction([
     db.membership.update({ where: { userId_groupId: { userId, groupId } }, data: { role: Role.LEADER } }),
-    db.membership.update({ where: { userId_groupId: { userId: ctx.user.id, groupId } }, data: { role: Role.WRITER } }),
+    db.membership.update({ where: { userId_groupId: { userId: ctx.user.id, groupId } }, data: { role: Role.MEMBER } }),
   ]);
   revalidatePath(`/g/${groupId}`, "layout");
 }

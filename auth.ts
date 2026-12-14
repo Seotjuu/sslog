@@ -1,12 +1,10 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import type { Provider } from "next-auth/providers";
-import Credentials from "next-auth/providers/credentials";
 import Kakao from "next-auth/providers/kakao";
 import { db } from "@/lib/db";
 
 export const kakaoEnabled = Boolean(process.env.AUTH_KAKAO_ID);
-export const devLoginEnabled = process.env.AUTH_DEV_LOGIN === "1" && process.env.NODE_ENV !== "production";
 
 const providers: Provider[] = [];
 
@@ -22,28 +20,6 @@ if (kakaoEnabled) {
           image: p?.profile_image_url ?? null,
           email: profile.kakao_account?.email ?? null,
         };
-      },
-    }),
-  );
-}
-
-if (devLoginEnabled) {
-  // 개발용: 카카오 키 없이 이름만으로 로그인 (배포 환경에서는 꺼짐)
-  providers.push(
-    Credentials({
-      id: "dev",
-      name: "개발용 로그인",
-      credentials: { name: { label: "이름", type: "text" } },
-      async authorize(credentials) {
-        const name = String(credentials?.name ?? "").trim().slice(0, 20);
-        if (!name) return null;
-        const email = `dev-${encodeURIComponent(name)}@sslog.local`;
-        const user = await db.user.upsert({
-          where: { email },
-          update: {},
-          create: { email, name, kakaoName: name },
-        });
-        return { id: user.id, name: user.name, email: user.email };
       },
     }),
   );

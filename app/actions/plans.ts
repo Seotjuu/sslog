@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { canManagePlans, isLeader } from "@/lib/roles";
+import { canDeletePlan, canEditPlan, isLeader } from "@/lib/roles";
 import { requireMember, requirePlanMember } from "@/lib/session";
 import { fromKstInput } from "@/lib/time";
 import type { FormState } from "./groups";
@@ -44,8 +44,7 @@ async function validParticipants(groupId: string, ids: string[], selfId: string)
 }
 
 export async function createPlan(groupId: string, _: FormState, formData: FormData): Promise<FormState> {
-  const { user, role } = await requireMember(groupId);
-  if (!canManagePlans(role)) return { error: "그룹장 · 작성자만 계획을 만들 수 있어요." };
+  const { user } = await requireMember(groupId);
   const input = readPlan(formData);
   if ("error" in input) return input;
   const participants = await validParticipants(groupId, input.participantIds, user.id);
@@ -68,7 +67,8 @@ export async function createPlan(groupId: string, _: FormState, formData: FormDa
 
 export async function updatePlan(planId: string, _: FormState, formData: FormData): Promise<FormState> {
   const { user, role, plan } = await requirePlanMember(planId);
-  if (!canManagePlans(role)) return { error: "그룹장 · 작성자만 계획을 고칠 수 있어요." };
+  const participantsNow = await db.planParticipant.findMany({ where: { planId }, select: { userId: true } });
+  if (!canEditPlan(role, user.id, { participants: participantsNow })) return { error: "이 계획의 참여자만 고칠 수 있어요." };
   const input = readPlan(formData);
   if ("error" in input) return input;
   const participants = await validParticipants(plan.groupId, input.participantIds, user.id);
@@ -91,8 +91,9 @@ export async function updatePlan(planId: string, _: FormState, formData: FormDat
 }
 
 export async function deletePlan(planId: string) {
-  const { role, plan } = await requirePlanMember(planId);
-  if (!canManagePlans(role)) return;
+  const { user, role, plan } = await requirePlanMember(planId);
+  const full = await db.plan.findUnique({ where: { id: planId }, select: { createdById: true } });
+  if (!full || !canDeletePlan(role, user.id, full)) return;
   await db.plan.delete({ where: { id: planId } });
   revalidatePath(`/g/${plan.groupId}`, "layout");
   redirect(`/g/${plan.groupId}`);

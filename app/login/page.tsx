@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { devLoginEnabled, kakaoEnabled, signIn } from "@/auth";
+import { kakaoEnabled, signIn } from "@/auth";
 import { LogoMark, Wordmark } from "@/components/ui/Brand";
 import { KakaoIcon } from "@/components/ui/Icon";
 import { SubmitButton } from "@/components/ui/SubmitButton";
@@ -25,11 +25,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     "use server";
     await signIn("kakao", { redirectTo });
   }
-  async function dev(formData: FormData) {
-    "use server";
-    await signIn("dev", { name: formData.get("name"), redirectTo });
-  }
-
   return (
     <main className="relative mx-auto flex min-h-dvh max-w-[480px] flex-col overflow-hidden px-6 pb-10">
       <div aria-hidden="true">
@@ -65,18 +60,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
 
-        {devLoginEnabled && (
-          <form action={dev} className="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong p-3">
-            <label htmlFor="dev-name" className="text-xs font-bold text-fg-2">개발용 로그인 (로컬에서만 보여요)</label>
-            <div className="flex gap-2">
-              <input id="dev-name" name="name" required maxLength={20} placeholder="이름 (예: 뭉치)" className="h-11 min-w-0 grow rounded-xl border border-line px-3" />
-              <SubmitButton className="h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent">들어가기</SubmitButton>
-            </div>
-          </form>
-        )}
-
         <p className="m-0 text-center text-xs text-fg-2">
-          시작하면 <a href="#" className="text-fg-2 underline">이용약관</a>과 <a href="#" className="text-fg-2 underline">개인정보처리방침</a>에 동의하게 돼요
+          시작하면 <a href="/terms" className="text-fg-2 underline">이용약관</a>과 <a href="/privacy" className="text-fg-2 underline">개인정보처리방침</a>에 동의하게 돼요
         </p>
       </div>
     </main>

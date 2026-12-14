@@ -150,10 +150,6 @@ export function PlanForm({
             {notifyOn && <input type="hidden" name="notify" value="on" />}
           </span>
         </div>
-
-        <p className="m-0 flex items-center gap-1.5 text-xs text-fg-2">
-          <Icon name="shield" size={14} />그룹장 · 작성자 권한이 있는 멤버만 계획을 만들 수 있어요
-        </p>
       </div>
     </form>
   );

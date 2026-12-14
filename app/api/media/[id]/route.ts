@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { fileSize, openFile } from "@/lib/storage";
+import { blobEnabled, fileSize, openFile, signedUrl } from "@/lib/storage";
 
 /** 그룹 멤버에게만 사진 · 영상을 보여줌. 영상 탐색(사파리)을 위해 Range 요청 지원 */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!media) return new Response("Not found", { status: 404 });
   const member = await db.membership.findUnique({ where: { userId_groupId: { userId, groupId: media.history.plan.groupId } }, select: { id: true } });
   if (!member) return new Response("Not found", { status: 404 });
+
+  // 배포: 멤버 확인 후 30분짜리 서명 주소로 넘김 (영상 탐색 · 큰 파일도 저장소가 직접 전송)
+  if (blobEnabled) {
+    return new Response(null, { status: 302, headers: { Location: await signedUrl(media.storageKey), "Cache-Control": "private, max-age=600" } });
+  }
 
   const size = await fileSize(media.storageKey);
   const headers = new Headers({

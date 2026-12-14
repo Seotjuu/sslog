@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteHistory } from "@/app/actions/me";
 import { addMemo, addPersonalItem, deleteMemo, deletePersonalItem, deletePlan, togglePersonalItem, togglePlanItem } from "@/app/actions/plans";
+import { MediaCarousel } from "@/components/MediaCarousel";
 import { Page } from "@/components/nav/AppShell";
 import { Avatar } from "@/components/ui/Brand";
 import { Icon } from "@/components/ui/Icon";
@@ -10,7 +11,7 @@ import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { db } from "@/lib/db";
 import { mediaUrl } from "@/lib/media";
-import { canManagePlans, isLeader } from "@/lib/roles";
+import { canDeletePlan, canEditPlan, isLeader } from "@/lib/roles";
 import { requireMember } from "@/lib/session";
 import { ddayLabel, formatDateTime, planPhase, relativeTime, type Phase } from "@/lib/time";
 
@@ -37,7 +38,8 @@ export default async function PlanPage({ params }: { params: Promise<{ groupId: 
 
   const g = `/g/${groupId}`;
   const phase = planPhase(plan.startsAt);
-  const manage = canManagePlans(role);
+  const canEdit = canEditPlan(role, user.id, plan);
+  const canDelete = canDeletePlan(role, user.id, plan);
   const participantCount = plan.participants.length;
   const myHistory = plan.histories.some((h) => h.userId === user.id);
 
@@ -137,21 +139,8 @@ export default async function PlanPage({ params }: { params: Promise<{ groupId: 
               </form>
             )}
           </div>
+          {h.media.length > 0 && <MediaCarousel items={h.media.map((m) => ({ id: m.id, kind: m.kind, url: mediaUrl(m.id) }))} />}
           {h.text && <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{h.text}</p>}
-          {h.media.length > 0 && (
-            <div className={`grid gap-2 ${h.media.length === 1 ? "grid-cols-1" : h.media.length === 2 || h.media.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
-              {h.media.map((m) =>
-                m.kind === "VIDEO" ? (
-                  <video key={m.id} src={mediaUrl(m.id)} controls playsInline preload="metadata" className={`w-full rounded-xl bg-black object-cover ${h.media.length === 1 ? "max-h-[480px]" : "aspect-square"}`} />
-                ) : (
-                  <a key={m.id} href={mediaUrl(m.id)} target="_blank" rel="noreferrer" className="block">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={mediaUrl(m.id)} alt="" loading="lazy" className={`w-full rounded-xl bg-surface-2 object-cover ${h.media.length === 1 ? "max-h-[480px]" : "aspect-square"}`} />
-                  </a>
-                ),
-              )}
-            </div>
-          )}
         </article>
       ))}
     </section>
@@ -162,13 +151,13 @@ export default async function PlanPage({ params }: { params: Promise<{ groupId: 
       <div className="-mx-2 flex h-12 items-center gap-1">
         <Link href={g} aria-label="뒤로" className="flex size-11 items-center justify-center text-fg"><Icon name="back" size={22} stroke={2.2} /></Link>
         <span className="grow" />
-        {manage && (
-          <>
-            <Link href={`${g}/plans/${plan.id}/edit`} aria-label="계획 고치기" className="flex size-11 items-center justify-center text-fg-2"><Icon name="edit" /></Link>
-            <form action={deletePlan.bind(null, plan.id)}>
-              <ConfirmButton message="이 계획을 삭제할까요? 준비물 · 메모 · 히스토리가 모두 지워져요." aria-label="계획 삭제" className="flex size-11 items-center justify-center text-fg-2"><Icon name="trash" /></ConfirmButton>
-            </form>
-          </>
+        {canEdit && (
+          <Link href={`${g}/plans/${plan.id}/edit`} aria-label="계획 고치기" className="flex size-11 items-center justify-center text-fg-2"><Icon name="edit" /></Link>
+        )}
+        {canDelete && (
+          <form action={deletePlan.bind(null, plan.id)}>
+            <ConfirmButton message="이 계획을 삭제할까요? 준비물 · 메모 · 히스토리가 모두 지워져요." aria-label="계획 삭제" className="flex size-11 items-center justify-center text-fg-2"><Icon name="trash" /></ConfirmButton>
+          </form>
         )}
       </div>
 

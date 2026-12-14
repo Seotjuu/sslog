@@ -118,7 +118,20 @@ input, textarea, select { background: var(--surface-2); color: var(--text); font
 .sl-float { animation: sl-float 6s ease-in-out infinite; will-change: transform; }
 .sl-up { animation: sl-up .35s cubic-bezier(.2,.8,.2,1) both; }
 .sl-sheet { animation: sl-sheet .45s cubic-bezier(.2,.8,.2,1) both; will-change: transform; }
+/* 탭 · 화면 전환: 감싸는 요소는 opacity만 (transform이면 안쪽 fixed 버튼 위치가 틀어짐) */
+@keyframes sl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sl-rise { from { transform: translateY(10px); } to { transform: none; } }
+@keyframes sl-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes sl-slide-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.sl-page { animation: sl-fade .28s ease-out both; }
+.sl-page main > :not(.fixed) { animation: sl-rise .36s cubic-bezier(.2,.8,.2,1) both; }
+.sl-pop { animation: sl-pop .32s cubic-bezier(.2,.8,.2,1) both; }
+.sl-slide-in { animation: sl-slide-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.sl-fade { animation: sl-fade .25s ease-out both; }
+.sl-indicator { transition: transform .32s cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) {
+  .sl-page, .sl-page main > :not(.fixed), .sl-pop, .sl-slide-in, .sl-fade { animation: none; }
+  .sl-indicator { transition: none; }
   .sl-float, .sl-up, .sl-sheet { animation: none; }
   .sl-float { transform: rotate(var(--r)); }
 }
