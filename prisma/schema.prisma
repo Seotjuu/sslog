@@ -1,29 +1,220 @@
+// SSLOG 데이터 구조
+// 변경 후: npm run db:migrate -- --name <이름>
+
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
 }
 
-
-// 1. 모델 수정 및 정의시 마이그레이션
-// npx prisma migrate dev --name init
-
-// localhost:5555 // admin server page
-// npx prisma studio
-
-// @id Primary Ket setting
+// ───────── 사용자 · 로그인 (Auth.js) ─────────
 
 model User {
-  id            String    @id @default(uuid())
-  userId        String?   @unique // 아이디 필드
-  name          String?   // 이름
-  email         String?   @unique // 이메일
+  id            String    @id @default(cuid())
+  name          String?   // 앱에서 보이는 이름 (처음엔 카카오 이름)
+  image         String?   // 앱에서 보이는 사진
+  email         String?   @unique
   emailVerified DateTime?
-  password      String?   // 비밀번호 (해시된 형태)
-  birthdate     String? // 생년월일
-  phoneNumber   String?   // 휴대전화번호
-  superAdmin    Int       @default(0) // admin 권한
+  kakaoName     String?   // 카카오 프로필 이름 (되돌리기용)
+  kakaoImage    String?
+  nameEdited    Boolean   @default(false) // true면 로그인해도 카카오 이름으로 덮어쓰지 않음
+  imageEdited   Boolean   @default(false)
+  theme         String    @default("white")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  memberships   Membership[]
+  groupsCreated Group[]          @relation("GroupCreator")
+  plansCreated  Plan[]           @relation("PlanCreator")
+  participations PlanParticipant[]
+  itemChecks    PlanItemCheck[]
+  personalItems PersonalItem[]
+  memos         Memo[]
+  histories     History[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ───────── 그룹 · 권한 ─────────
+
+enum Role {
+  LEADER // 그룹장: 모든 관리
+  WRITER // 작성자: 계획 만들기 · 공지
+  MEMBER // 멤버: 준비물 · 메모 · 히스토리
+}
+
+model Group {
+  id          String       @id @default(cuid())
+  name        String
+  inviteCode  String       @unique // 6자리, 만료 · 재발급 없음
+  createdById String?
+  createdBy   User?        @relation("GroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  plans       Plan[]
+}
+
+model Membership {
+  id            String   @id @default(cuid())
+  userId        String
+  groupId       String
+  role          Role     @default(MEMBER)
+  joinedAt      DateTime @default(now())
+  lastVisitedAt DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+  @@index([groupId])
+}
+
+// ───────── 계획 ─────────
+
+model Plan {
+  id            String            @id @default(cuid())
+  groupId       String
+  title         String
+  startsAt      DateTime          // 약속 시각 (UTC 저장, 화면은 한국 시간)
+  place         String?
+  notice        String?           // 상단 고정 공지
+  notifyMinutes Int?              @default(600) // 당일 알림 시각 (자정부터 분, 기본 오전 10시 · null=끔)
+  createdById   String?
+  createdBy     User?             @relation("PlanCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  group         Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participants  PlanParticipant[]
+  items         PlanItem[]
+  personalItems PersonalItem[]
+  memos         Memo[]
+  histories     History[]
+
+  @@index([groupId, startsAt])
+}
+
+model PlanParticipant {
+  planId String
+  userId String
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([planId, userId])
+}
+
+// 공통 준비물: 계획 만든 사람이 등록, 참여자가 각자 체크
+model PlanItem {
+  id     String          @id @default(cuid())
+  planId String
+  text   String
+  order  Int             @default(0)
+  plan   Plan            @relation(fields: [planId], references: [id], onDelete: Cascade)
+  checks PlanItemCheck[]
+}
+
+model PlanItemCheck {
+  itemId String
+  userId String
+  item   PlanItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+}
+
+// 개인 준비물: 각자 추가 · 각자 체크
+model PersonalItem {
+  id        String   @id @default(cuid())
+  planId    String
+  userId    String
+  text      String
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([planId, userId])
+}
+
+model Memo {
+  id        String   @id @default(cuid())
+  planId    String
+  userId    String?
+  text      String
+  createdAt DateTime @default(now())
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([planId])
+}
+
+// ───────── 히스토리 · 미디어 ─────────
+
+model History {
+  id        String   @id @default(cuid())
+  planId    String
+  userId    String?  // 탈퇴하면 null → '탈퇴한 멤버'
+  text      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  media     Media[]
+
+  @@index([planId])
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+model Media {
+  id          String    @id @default(cuid())
+  historyId   String
+  kind        MediaKind
+  storageKey  String    @unique // 저장소 안의 경로
+  mime        String
+  size        Int
+  durationSec Float?    // 영상 길이 (1분 제한)
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  history     History   @relation(fields: [historyId], references: [id], onDelete: Cascade)
 }

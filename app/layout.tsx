@@ -1,35 +1,32 @@
-import Navbar from "@/components/common/Navbar";
-import "../styles/globals.css";
-import Container from "@/components/common/containers/Container";
-import { ImGithub } from "react-icons/im";
-import { SessionProvider } from "next-auth/react";
+import type { Metadata, Viewport } from "next";
+import { Fredoka, Noto_Sans_KR } from "next/font/google";
+import { cookies } from "next/headers";
+import { getCurrentUser } from "@/lib/session";
+import { THEME_COOKIE, themeClass } from "@/lib/themes";
+import "./globals.css";
 
-const Footer = () => {
-  return (
-    <Container className="border-t h-20 mt-auto flex justify-center items-center text-gray-500">
-      <div className="flex gap-5 justify-between items-center text-sm">
-        <div>© 2024 SSLOG. Seotjuu</div>
+const noto = Noto_Sans_KR({ subsets: ["latin"], weight: ["400", "500", "700", "900"], variable: "--font-noto", display: "swap" });
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-fredoka", display: "swap" });
 
-        <a href="https://github.com/Seotjuu/">
-          <ImGithub size={25} />
-        </a>
-      </div>
-    </Container>
-  );
+export const metadata: Metadata = {
+  title: { default: "sslog", template: "%s · sslog" },
+  description: "우리끼리 쓰는 일정 · 추억 기록장",
+  applicationName: "sslog",
+  appleWebApp: { capable: true, title: "sslog", statusBarStyle: "default" },
 };
 
-const RootLayout = ({ children }: { children: React.ReactNode }) => {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
+  const theme = user?.theme ?? (await cookies()).get(THEME_COOKIE)?.value;
   return (
-    <html>
-      <body className="flex flex-col min-h-[100vh]">
-        <SessionProvider>
-          <Navbar />
-          <div>{children}</div>
-          <Footer />
-        </SessionProvider>
-      </body>
+    <html lang="ko" className={`${themeClass(theme)} ${noto.variable} ${fredoka.variable}`}>
+      <body className="min-h-dvh bg-bg font-sans text-fg antialiased">{children}</body>
     </html>
   );
-};
-
-export default RootLayout;
+}

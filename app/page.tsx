@@ -1,31 +1,11 @@
-import {
-  PanelBody,
-  PanelContainer,
-  PanelFooter,
-} from "@/components/common/Panel";
-import TabBar from "@/components/common/TabBar";
-import Container from "@/components/common/containers/Container";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
 
-export const metadata = {
-  title: "SSLOG | 쓸데없고 유해한 블로그",
-  description: "SSLOG : 부끄럽지만 가족같은 친구들의 쓸데없는 블로그, 쓸로그",
-};
-
-const Home = () => {
-  return (
-    <Container fluid>
-      <Container className="flex flex-col gap-2">
-        <TabBar />
-
-        <div className="flex flex-wrap">
-          <PanelContainer>
-            <PanelBody title="게시물 제목1">게시물 내용</PanelBody>
-            <PanelFooter author="작성자" date="2024-03-06" />
-          </PanelContainer>
-        </div>
-      </Container>
-    </Container>
-  );
-};
-
-export default Home;
+// 첫 진입: 로그인 안 했으면 로그인, 그룹이 있으면 마지막으로 본 그룹 홈, 없으면 그룹 선택
+export default async function Index() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const last = await db.membership.findFirst({ where: { userId: user.id }, orderBy: { lastVisitedAt: "desc" }, select: { groupId: true } });
+  redirect(last ? `/g/${last.groupId}` : "/groups");
+}

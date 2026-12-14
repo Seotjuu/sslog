@@ -1,66 +1,85 @@
-import NextAuth from 'next-auth';
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { PrismaClient } from "@prisma/client";
-import { authConfig } from "./auth.config";
-import CredentialsProvider from "next-auth/providers/credentials"; // 추가
-import bcrypt from 'bcrypt';
+import NextAuth from "next-auth";
+import type { Provider } from "next-auth/providers";
+import Credentials from "next-auth/providers/credentials";
+import Kakao from "next-auth/providers/kakao";
+import { db } from "@/lib/db";
 
-// Prisma 클라이언트 초기화 (서버리스 환경에서 싱글톤으로 관리)
-declare global {
-  var prisma: PrismaClient | undefined;
-}
+export const kakaoEnabled = Boolean(process.env.AUTH_KAKAO_ID);
+export const devLoginEnabled = process.env.AUTH_DEV_LOGIN === "1" && process.env.NODE_ENV !== "production";
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient | undefined };
-const prisma = globalForPrisma.prisma ?? new PrismaClient();
+const providers: Provider[] = [];
 
-if (process.env.NODE_ENV !== "production") global.prisma = prisma;
-
-// Auth.js 초기화
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  ...authConfig,
-  adapter: PrismaAdapter(prisma), // Prisma 어댑터 추가
-  providers: [
-    CredentialsProvider({
-      name: 'Credentials',
-      credentials: {
-        userId: { label: 'ID', type: 'text' },
-        password: { label: 'Password', type: 'password' },
-      },
-      async authorize(credentials: Partial<Record<'userId' | 'password', unknown>>) {
-        if (!credentials?.userId || !credentials?.password) {
-          throw new Error('ID and password are required');
-        }
-
-        if (typeof credentials.userId !== 'string' || typeof credentials.password !== 'string') {
-          throw new Error('Invalid credentials format');
-        }
-
-        const user = await prisma.user.findUnique({
-          where: { userId: credentials.userId.trim() },
-        });
-
-        if (!user || !user.password || typeof user.password !== 'string') {
-          throw new Error('No user found or invalid password');
-        }
-
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) {
-          throw new Error('Invalid password');
-        }
-
+if (kakaoEnabled) {
+  providers.push(
+    Kakao({
+      // 카카오 동의 항목: 닉네임 · 프로필 사진
+      profile(profile) {
+        const p = profile.kakao_account?.profile;
         return {
-          id: user.id,
-          userId: user.userId,
-          name: user.name ?? undefined,
-          email: user.email ?? undefined,
+          id: String(profile.id),
+          name: p?.nickname ?? "이름 없음",
+          image: p?.profile_image_url ?? null,
+          email: profile.kakao_account?.email ?? null,
         };
       },
     }),
-  ],
+  );
+}
+
+if (devLoginEnabled) {
+  // 개발용: 카카오 키 없이 이름만으로 로그인 (배포 환경에서는 꺼짐)
+  providers.push(
+    Credentials({
+      id: "dev",
+      name: "개발용 로그인",
+      credentials: { name: { label: "이름", type: "text" } },
+      async authorize(credentials) {
+        const name = String(credentials?.name ?? "").trim().slice(0, 20);
+        if (!name) return null;
+        const email = `dev-${encodeURIComponent(name)}@sslog.local`;
+        const user = await db.user.upsert({
+          where: { email },
+          update: {},
+          create: { email, name, kakaoName: name },
+        });
+        return { id: user.id, name: user.name, email: user.email };
+      },
+    }),
+  );
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  adapter: PrismaAdapter(db as any),
+  session: { strategy: "jwt" },
+  pages: { signIn: "/login" },
+  providers,
   callbacks: {
-    async session({ session, user }) {
-      session.user.id = user.id; // 세션에 사용자 ID 추가
+    jwt({ token, user }) {
+      if (user?.id) token.uid = user.id;
+      return token;
+    },
+    session({ session, token }) {
+      if (token.uid) session.user.id = token.uid as string;
       return session;
+    },
+  },
+  events: {
+    // 카카오 프로필은 매번 최신으로 기억하고, 사용자가 직접 바꾸지 않았다면 표시 이름 · 사진도 따라감
+    async signIn({ user, account }) {
+      if (account?.provider !== "kakao" || !user.id) return;
+      const current = await db.user.findUnique({ where: { id: user.id } });
+      if (!current) return;
+      await db.user.update({
+        where: { id: user.id },
+        data: {
+          kakaoName: user.name,
+          kakaoImage: user.image,
+          ...(current.nameEdited ? {} : { name: user.name }),
+          ...(current.imageEdited ? {} : { image: user.image }),
+        },
+      });
     },
   },
 });
