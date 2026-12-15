@@ -31,6 +31,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
+  logger: {
+    error(error) {
+      // AUTH_SECRET이 바뀌어 예전 쿠키를 못 푸는 경우: 로그아웃 상태로 처리되니 오류로 남기지 않음
+      if ((error as { type?: string }).type === "JWTSessionError") return;
+      console.error(error);
+    },
+  },
   callbacks: {
     jwt({ token, user }) {
       if (user?.id) token.uid = user.id;
