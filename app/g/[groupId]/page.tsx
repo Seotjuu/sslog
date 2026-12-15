@@ -8,8 +8,9 @@ import { mediaUrl } from "@/lib/media";
 import { homeData, mediaSummary, myProgress } from "@/lib/queries";
 import { isLeader } from "@/lib/roles";
 import { getSessionUserId, requireMember } from "@/lib/session";
-import { ddayLabel, formatDateTime, formatShort, kst, planPhase } from "@/lib/time";
+import { ddayLabel, formatDateTime, formatShort, planPhase } from "@/lib/time";
 import { Calendar } from "./Calendar";
+import { PlanRow } from "./PlanRow";
 
 export async function generateMetadata({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
@@ -90,22 +91,16 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
           </div>
         )}
         {next && <NextCard plan={next} href={`${g}/plans/${next.id}`} />}
-        {rest.map((p) => {
-          const k = kst(p.startsAt);
-          return (
-            <Link key={p.id} href={`${g}/plans/${p.id}`} className="flex items-center gap-3 rounded-[14px] bg-surface px-3.5 py-3 text-fg no-underline">
-              <span className="flex w-11 flex-col items-center border-r border-line pr-3">
-                <span className="text-[11px] text-fg-2">{k.m}월</span>
-                <span className="text-xl font-black leading-tight">{k.d}</span>
-              </span>
-              <span className="flex min-w-0 grow flex-col gap-0.5">
-                <span className="truncate text-[15px] font-bold">{p.title}</span>
-                <span className="text-xs text-fg-2">{[p.place, `참여 ${p._count.participants}명`].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className="shrink-0 whitespace-nowrap text-xs font-bold text-accent-text">{ddayLabel(p.startsAt)}</span>
-            </Link>
-          );
-        })}
+        {/* 가장 가까운 계획은 위 카드, 그다음 계획은 2개까지만. 나머지는 전체 계획 페이지에서 */}
+        {rest.slice(0, 2).map((p) => (
+          <PlanRow key={p.id} href={`${g}/plans/${p.id}`} title={p.title} place={p.place} startsAt={p.startsAt} participants={p._count.participants} />
+        ))}
+        {(next || rest.length > 0 || recent.length > 0) && (
+          <Link href={`${g}/plans`} className="flex h-11 items-center justify-center gap-1 rounded-[14px] border border-line text-sm font-bold text-fg-2 no-underline">
+            계획 전체 보기{rest.length > 2 && <span className="text-accent-text">+{rest.length - 2}</span>}
+            <Icon name="next" size={16} stroke={2.2} />
+          </Link>
+        )}
       </section>
 
       <section className="flex flex-col gap-2.5">

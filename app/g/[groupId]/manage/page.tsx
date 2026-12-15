@@ -89,8 +89,8 @@ export default async function ManagePage({ params }: { params: Promise<{ groupId
           <section className="flex flex-col gap-3.5 rounded-[20px] bg-surface p-5">
             <h2 className="m-0 text-[15px] font-bold">초대코드</h2>
             <span className="text-[34px] font-black tracking-[0.18em]">{group.inviteCode}</span>
-            <span className="text-[13px] text-fg-2">{group.private ? "비공개 그룹이라 이 코드를 입력하면 가입 요청이 와요. 그룹장이 승인하면 들어와요." : "이 코드를 받은 친구는 바로 그룹에 들어와요. 들어오면 지난 기록이 모두 보여요."}</span>
-            <InviteActions code={group.inviteCode} groupName={group.name} />
+            <span className="text-[13px] leading-relaxed text-fg-2">{group.private ? "비공개 그룹이라 초대 링크를 누르거나 코드를 입력하면 가입 요청이 와요. 그룹장이 승인하면 들어와요." : "초대하기로 보낸 링크를 누르면 코드 입력 없이 바로 들어와요. 들어오면 지난 기록이 모두 보여요."}</span>
+            <InviteActions code={group.inviteCode} groupName={group.name} isPrivate={group.private} />
           </section>
           <section className="flex flex-col gap-4 rounded-[20px] bg-surface p-5">
             <h2 className="m-0 text-[15px] font-bold">그룹 설정</h2>

@@ -33,6 +33,12 @@ export function dayDiff(target: Date, now = new Date()) {
   return Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(b.y, b.m - 1, b.d)) / 86400000);
 }
 
+/** 오늘 0시 (한국 시간) */
+export function startOfTodayKst(now = new Date()) {
+  const k = new Date(now.getTime() + KST_OFFSET);
+  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST_OFFSET);
+}
+
 export function ddayLabel(target: Date, now = new Date()) {
   const n = dayDiff(target, now);
   if (n === 0) return "오늘";

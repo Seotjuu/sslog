@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { Role } from "@/lib/generated/prisma/enums";
 import { newInviteCode, normalizeCode } from "@/lib/invite";
+import { joinByCode } from "@/lib/join";
 import { isLeader } from "@/lib/roles";
 import { requireMember, requireUser } from "@/lib/session";
 
@@ -14,22 +15,13 @@ export async function joinGroup(_: FormState, formData: FormData): Promise<FormS
   const user = await requireUser();
   const code = normalizeCode(String(formData.get("code") ?? ""));
   if (code.length !== 6) return { error: "초대코드 6자리를 입력해 주세요." };
-  const group = await db.group.findUnique({ where: { inviteCode: code } });
-  if (!group) return { error: "이 코드의 그룹을 찾지 못했어요. 다시 확인해 주세요." };
-  const already = await db.membership.findUnique({ where: { userId_groupId: { userId: user.id, groupId: group.id } }, select: { id: true } });
-  if (already) redirect(`/g/${group.id}`);
-  // 비공개 그룹: 바로 들어가지 않고 가입 요청만 남김 → 그룹장이 그룹 관리에서 승인
-  if (group.private) {
-    await db.joinRequest.upsert({
-      where: { userId_groupId: { userId: user.id, groupId: group.id } },
-      update: {},
-      create: { userId: user.id, groupId: group.id },
-    });
+  const r = await joinByCode(user.id, code);
+  if (r.status === "notfound") return { error: "이 코드의 그룹을 찾지 못했어요. 다시 확인해 주세요." };
+  if (r.status === "requested") {
     revalidatePath("/groups");
-    return { ok: `${group.name} 그룹은 비공개라 가입을 요청했어요. 그룹장이 승인하면 들어갈 수 있어요.` };
+    return { ok: `${r.group.name} 그룹은 비공개라 가입을 요청했어요. 그룹장이 승인하면 들어갈 수 있어요.` };
   }
-  await db.membership.create({ data: { userId: user.id, groupId: group.id, role: Role.MEMBER } });
-  redirect(`/g/${group.id}`);
+  redirect(`/g/${r.group.id}`);
 }
 
 export async function createGroup(_: FormState, formData: FormData): Promise<FormState> {

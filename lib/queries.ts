@@ -1,13 +1,10 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { startOfTodayKst as startOfToday } from "@/lib/time";
 
 /** 홈: 다가오는 계획(오늘 포함)과 지난 계획 + 미디어 요약 */
 export async function homeData(groupId: string, userId: string) {
-  const startOfTodayKst = (() => {
-    const now = new Date();
-    const k = new Date(now.getTime() + 9 * 3600_000);
-    return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 9 * 3600_000);
-  })();
+  const startOfTodayKst = startOfToday();
 
   const [upcoming, recent] = await Promise.all([
     db.plan.findMany({

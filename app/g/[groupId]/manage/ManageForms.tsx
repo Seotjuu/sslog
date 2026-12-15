@@ -6,35 +6,37 @@ import { FormMessage } from "@/components/ui/FormMessage";
 import { Icon } from "@/components/ui/Icon";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 
-export function InviteActions({ code, groupName }: { code: string; groupName: string }) {
-  const [copied, setCopied] = useState(false);
-  const text = `'${groupName}' 그룹에 초대해요! sslog에서 초대코드 ${code} 를 입력해 주세요.`;
+/** 코드 복사 · 초대하기(링크 공유: 누르면 코드 입력 없이 바로 가입, 비공개면 승인 요청) */
+export function InviteActions({ code, groupName, isPrivate }: { code: string; groupName: string; isPrivate: boolean }) {
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const flash = (k: "code" | "link") => { setCopied(k); setTimeout(() => setCopied(null), 1800); };
   async function copy() {
     await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    flash("code");
   }
-  async function share() {
-    const url = `${location.origin}/groups`;
+  async function invite() {
+    const url = `${location.origin}/invite/${code}`;
+    const text = isPrivate
+      ? `'${groupName}' 그룹에 초대해요! 링크를 누르고 카카오로 시작하면 그룹장 승인 후 들어올 수 있어요.`
+      : `'${groupName}' 그룹에 초대해요! 링크를 누르고 카카오로 시작하면 바로 들어와요.`;
     if (navigator.share) {
-      try { await navigator.share({ title: "sslog 초대", text, url }); } catch { /* 취소 */ }
+      try { await navigator.share({ title: `'${groupName}' 그룹 초대`, text, url }); } catch { /* 취소 */ }
     } else {
       await navigator.clipboard.writeText(`${text}\n${url}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      flash("link");
     }
   }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
         <button type="button" onClick={copy} className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent text-sm font-bold text-on-accent">
-          <Icon name={copied ? "check" : "copy"} size={16} />{copied ? "복사했어요" : "코드 복사"}
+          <Icon name={copied === "code" ? "check" : "copy"} size={16} />{copied === "code" ? "복사했어요" : "코드 복사"}
         </button>
-        <button type="button" onClick={share} className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] text-sm font-bold text-[#191919]">
-          <Icon name="share" size={16} />공유하기
+        <button type="button" onClick={invite} className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] text-sm font-bold text-[#191919]">
+          <Icon name={copied === "link" ? "check" : "share"} size={16} />{copied === "link" ? "링크 복사했어요" : "초대하기"}
         </button>
       </div>
-      <span aria-live="polite" className="sr-only">{copied ? "복사했어요" : ""}</span>
+      <span aria-live="polite" className="sr-only">{copied === "code" ? "코드를 복사했어요" : copied === "link" ? "초대 링크를 복사했어요" : ""}</span>
     </div>
   );
 }
