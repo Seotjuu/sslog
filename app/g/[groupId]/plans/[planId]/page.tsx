@@ -124,7 +124,7 @@ export default async function PlanPage({ params }: { params: Promise<{ groupId: 
         </div>
       )}
       {plan.histories.map((h) => (
-        <HistoryCard key={h.id} h={h} canDelete={h.userId === user.id || isLeader(role)} />
+        <HistoryCard key={h.id} h={h} groupId={groupId} viewer={{ id: user.id, leader: isLeader(role) }} />
       ))}
     </section>
   );

@@ -11,7 +11,10 @@ import { CropEditor, CropView } from "./CropFrame";
 
 type Picked = {
   id: string;
-  file: File;
+  /** 새로 고른 파일. 수정 화면의 기존 사진 · 영상은 null */
+  file: File | null;
+  /** 이미 올라가 있는 미디어 id (수정 화면) */
+  existingId?: string;
   url: string;
   kind: "IMAGE" | "VIDEO";
   duration: number | null;
@@ -42,18 +45,22 @@ type Props = {
   /** 있으면(배포) 브라우저가 Vercel Blob으로 바로 올리고, 없으면(로컬) 서버로 파일째 보냄 */
   uploadPrefix: string | null;
   placeholder?: string;
+  /** 수정 화면: 기존 글 · 사진 · 영상 */
+  initial?: { text: string; media: { id: string; kind: "IMAGE" | "VIDEO"; url: string; duration: number | null }[] };
+  method?: "POST" | "PATCH";
+  submitLabel?: string;
 };
 
 /** 계획 히스토리 · 추억 올리기 공용 폼 */
-export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, uploadPrefix, placeholder = "오늘 어땠나요?" }: Props) {
+export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, uploadPrefix, placeholder = "오늘 어땠나요?", initial, method = "POST", submitLabel = "올리기" }: Props) {
   const router = useRouter();
   const album = useRef<HTMLInputElement>(null);
-  const photoCam = useRef<HTMLInputElement>(null);
-  const videoCam = useRef<HTMLInputElement>(null);
-  const [items, setItems] = useState<Picked[]>([]);
+  const [items, setItems] = useState<Picked[]>(() =>
+    (initial?.media ?? []).map((m) => ({ id: m.id, file: null, existingId: m.id, url: m.url, kind: m.kind, duration: m.duration, ar: null, crop: DEFAULT_CROP })),
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [ratioKey, setRatioKey] = useState<Ratio>("4:5");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial?.text ?? "");
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<{ step: "render" } | { step: "upload"; pct: number } | null>(null);
   const ratio = RATIOS[ratioKey];
@@ -120,12 +127,15 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
     if (!text.trim() && items.length === 0) { setError("글이나 사진 · 영상을 하나 이상 넣어 주세요."); return; }
     setError(null);
     setStatus({ step: "render" });
-    let files: { file: File; duration: number | null }[];
+    // 화면 순서대로: 기존 미디어는 keep, 새 파일은 올릴 목록의 번호
+    const files: { file: File; duration: number | null }[] = [];
+    const order: ({ keep: string } | { file: number })[] = [];
     try {
-      files = [];
       for (const it of items) {
+        if (it.existingId || !it.file) { if (it.existingId) order.push({ keep: it.existingId }); continue; }
         const file = it.kind === "IMAGE" && it.ar ? await renderCrop(it.url, it.file.name, it.crop, ratio) : it.file;
         files.push({ file, duration: it.duration });
+        order.push({ file: files.length - 1 });
       }
     } catch {
       setStatus(null);
@@ -157,9 +167,9 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
           uploaded.push({ pathname: blob.pathname, duration });
         }
         const res = await fetch(endpoint, {
-          method: "POST",
+          method,
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text, files: uploaded }),
+          body: JSON.stringify({ text, files: uploaded, order }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error ?? "업로드하지 못했어요. 다시 시도해 주세요.");
@@ -174,9 +184,10 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
     // 로컬: multipart로 서버에 보냄 (진행률 때문에 XHR)
     const fd = new FormData();
     fd.set("text", text);
+    fd.set("order", JSON.stringify(order));
     for (const f of files) { fd.append("files", f.file); fd.append("durations", String(f.duration ?? 0)); }
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", endpoint);
+    xhr.open(method, endpoint);
     xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) setStatus({ step: "upload", pct: Math.round((ev.loaded / ev.total) * 100) }); };
     xhr.onload = () => {
       const res = (() => { try { return JSON.parse(xhr.responseText); } catch { return {}; } })();
@@ -197,7 +208,7 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
       <div className="sticky top-0 z-10 -mx-5 flex h-14 items-center justify-between border-b border-line bg-bg px-3 lg:static lg:mx-0 lg:border-0 lg:px-0">
         <Link href={backHref} aria-label="닫기" className="flex size-11 items-center justify-center text-fg"><Icon name="close" size={22} stroke={2.2} /></Link>
         <h1 className="m-0 text-[17px] font-bold">{title}</h1>
-        <button type="submit" disabled={busy} className="h-11 cursor-pointer px-2 text-[15px] font-bold text-accent-text disabled:opacity-50">{busy ? "…" : "올리기"}</button>
+        <button type="submit" disabled={busy} className="h-11 cursor-pointer px-2 text-[15px] font-bold text-accent-text disabled:opacity-50">{busy ? "…" : submitLabel}</button>
       </div>
 
       {subtitle && <p className="m-0 text-[13px] text-fg-2">{subtitle}</p>}
@@ -220,12 +231,18 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
                 <video key={current.id} src={current.url} controls playsInline className="max-h-[60vh] w-full rounded-2xl bg-black" />
                 <span className="text-xs text-fg-2">영상은 원본 그대로 올라가요</span>
               </div>
+            ) : current.existingId ? (
+              <div className="flex flex-col gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={current.url} alt="" className="max-h-[60vh] w-full rounded-2xl bg-surface-2 object-contain" />
+                <span className="text-xs text-fg-2">이미 올린 사진은 그대로 두거나 빼기만 할 수 있어요</span>
+              </div>
             ) : current.ar ? (
               <CropEditor key={current.id} url={current.url} ar={current.ar} ratio={ratio} crop={current.crop} onChange={(c) => setCrop(current.id, c)} />
             ) : (
               <div className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 text-center">
                 <Icon name="camera" size={28} />
-                <span className="text-sm font-bold">{current.file.name}</span>
+                <span className="text-sm font-bold">{current.file?.name}</span>
                 <span className="text-xs text-fg-2">이 브라우저에선 미리보기가 안 돼서 원본 그대로 올라가요</span>
               </div>
             )}
@@ -244,6 +261,9 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
                     <video src={it.url} muted playsInline preload="metadata" className="size-full object-cover" />
                     <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1 text-[10px] font-bold text-white">0:{String(Math.round(it.duration ?? 0)).padStart(2, "0")}</span>
                   </span>
+                ) : it.existingId ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={it.url} alt="" className="block w-full object-cover" style={{ aspectRatio: ratio }} />
                 ) : it.ar ? (
                   <CropView url={it.url} ar={it.ar} ratio={ratio} crop={it.crop} />
                 ) : (
@@ -264,24 +284,10 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <button type="button" disabled={full} onClick={() => album.current?.click()} className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface text-[13px] font-bold disabled:opacity-40">
-          <Icon name="memory" size={18} />앨범
-        </button>
-        <button type="button" disabled={full} onClick={() => photoCam.current?.click()} className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface text-[13px] font-bold disabled:opacity-40">
-          <Icon name="camera" size={18} />사진 찍기
-        </button>
-        <button type="button" disabled={full} onClick={() => videoCam.current?.click()} className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface text-[13px] font-bold disabled:opacity-40">
-          <Icon name="video" size={18} />영상 찍기
-        </button>
-      </div>
       <input ref={album} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => onPick(e.target.files, e.currentTarget)} />
-      <input ref={photoCam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.target.files, e.currentTarget)} />
-      <input ref={videoCam} type="file" accept="video/*" capture="environment" hidden onChange={(e) => onPick(e.target.files, e.currentTarget)} />
-      <p className="m-0 text-xs text-fg-2">사진 · 영상 합쳐 {MAX_FILES}개까지 · 영상은 1분 이하 · 카메라는 폰에서 바로 열려요</p>
 
       <label className="flex flex-col gap-2">
-        <span className="text-[13px] font-bold text-fg-2">한 줄 남기기</span>
+        <span className="text-[13px] font-bold text-fg-2">이야기</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000} placeholder={placeholder} className="resize-none rounded-xl border border-line px-3.5 py-3 text-[15px] leading-relaxed" />
       </label>
 
@@ -292,7 +298,7 @@ export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, up
         </div>
       )}
       <button type="submit" disabled={busy} className="h-[54px] cursor-pointer rounded-2xl bg-accent text-base font-bold text-on-accent disabled:opacity-50">
-        {busy ? busyLabel : "올리기"}
+        {busy ? busyLabel : submitLabel}
       </button>
     </form>
   );

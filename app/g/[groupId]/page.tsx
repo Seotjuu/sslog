@@ -82,11 +82,11 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
                 <span className="text-[11px] text-fg-2">{k.m}월</span>
                 <span className="text-xl font-black leading-tight">{k.d}</span>
               </span>
-              <span className="flex grow flex-col gap-0.5">
-                <span className="text-[15px] font-bold">{p.title}</span>
+              <span className="flex min-w-0 grow flex-col gap-0.5">
+                <span className="truncate text-[15px] font-bold">{p.title}</span>
                 <span className="text-xs text-fg-2">{[p.place, `참여 ${p._count.participants}명`].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="text-xs font-bold text-accent-text">{ddayLabel(p.startsAt)}</span>
+              <span className="shrink-0 whitespace-nowrap text-xs font-bold text-accent-text">{ddayLabel(p.startsAt)}</span>
             </Link>
           );
         })}
@@ -146,7 +146,7 @@ function NextCard({ plan, href }: { plan: NextPlan; href: string }) {
           <span className="text-xs text-on-accent-2">{[formatDateTime(plan.startsAt), plan.place].filter(Boolean).join(" · ")}</span>
           <span className="text-xl font-black lg:text-2xl">{plan.title}</span>
         </span>
-        <span className="rounded-full bg-on-accent px-2.5 py-1 text-[13px] font-black text-accent">{ddayLabel(plan.startsAt)}</span>
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-on-accent px-2.5 py-1 text-[13px] font-black text-accent">{ddayLabel(plan.startsAt)}</span>
       </span>
       {total > 0 && (
         <span className="flex flex-col gap-1.5">

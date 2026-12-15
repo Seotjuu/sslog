@@ -5,8 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signOut } from "@/auth";
 import { db } from "@/lib/db";
-import { isLeader } from "@/lib/roles";
-import { requireMember, requireUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { deleteFile, deletePrefix } from "@/lib/storage";
 import { THEME_COOKIE, THEME_IDS } from "@/lib/themes";
 import type { FormState } from "./groups";
@@ -39,16 +38,6 @@ export async function setTheme(theme: string) {
 
 export async function logout() {
   await signOut({ redirectTo: "/login" });
-}
-
-export async function deleteHistory(historyId: string) {
-  const history = await db.history.findUnique({ where: { id: historyId }, include: { media: true } });
-  if (!history) return;
-  const { user, role } = await requireMember(history.groupId);
-  if (history.userId !== user.id && !isLeader(role)) return;
-  await db.history.delete({ where: { id: historyId } });
-  await Promise.all(history.media.map((m) => deleteFile(m.storageKey)));
-  revalidatePath(`/g/${history.groupId}`, "layout");
 }
 
 /** 탈퇴: 그룹장이면 먼저 위임해야 함. 히스토리 글은 '탈퇴한 멤버'로 남고, 사진 · 영상 삭제는 선택 */

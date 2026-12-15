@@ -30,6 +30,11 @@ const PATHS = {
   crown: "M3 18h18M4 8l4 4 4-7 4 7 4-4-2 10H6z",
   phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
   share: "M12 3v12M8 7l4-4 4 4M5 12v8h14v-8",
+  more: "M12 5h.01M12 12h.01M12 19h.01",
+  tack: "M9 3h6l-1 6 4 4H6l4-4zM12 13v8",
+  feed: "M4 4h16v11H4zM4 19h16",
+  grid2: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  grid3: "M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16",
 } as const;
 
 export type IconName = keyof typeof PATHS;

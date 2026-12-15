@@ -195,6 +195,7 @@ model History {
   planId    String?
   userId    String?  // 탈퇴하면 null → '탈퇴한 멤버'
   text      String?
+  pinnedAt  DateTime? // 추억 탭 맨 위 고정 (그룹당 3개)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)

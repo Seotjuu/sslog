@@ -53,7 +53,6 @@ export default async function ManagePage({ params }: { params: Promise<{ groupId
               );
             })}
           </ul>
-          <p className="m-0 text-xs leading-relaxed text-fg-2"><b className="text-fg">그룹장</b> 멤버 관리 · 그룹 설정 · 모든 계획 고치기 · <b className="text-fg">멤버</b> 계획 만들기 · 참여한 계획 고치기 · 히스토리</p>
         </section>
 
         <aside className="flex flex-col gap-4 lg:w-[340px] lg:shrink-0">
@@ -66,7 +65,7 @@ export default async function ManagePage({ params }: { params: Promise<{ groupId
           <section className="flex flex-col gap-4 rounded-[20px] bg-surface p-5">
             <h2 className="m-0 text-[15px] font-bold">그룹 설정</h2>
             {leader ? <RenameForm groupId={groupId} name={group.name} /> : <p className="m-0 text-sm text-fg-2">그룹 이름은 그룹장이 바꿀 수 있어요.</p>}
-            <LeaveForm groupId={groupId} isLeader={leader} alone={members.length === 1} />
+            <LeaveForm groupId={groupId} alone={members.length === 1} />
           </section>
         </aside>
       </div>

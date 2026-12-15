@@ -53,7 +53,7 @@ export function RenameForm({ groupId, name }: { groupId: string; name: string })
   );
 }
 
-export function LeaveForm({ groupId, isLeader, alone }: { groupId: string; isLeader: boolean; alone: boolean }) {
+export function LeaveForm({ groupId, alone }: { groupId: string; alone: boolean }) {
   const [state, action] = useActionState(async () => leaveGroup(groupId), undefined);
   const msg = alone ? "혼자 남은 그룹이라 나가면 그룹과 기록이 모두 삭제돼요. 나갈까요?" : "그룹에서 나갈까요? 다시 들어오려면 초대코드가 필요해요.";
   return (
@@ -65,7 +65,6 @@ export function LeaveForm({ groupId, isLeader, alone }: { groupId: string; isLea
       >
         그룹 나가기
       </button>
-      {isLeader && !alone && <p className="m-0 text-xs text-fg-2">그룹장은 다른 멤버에게 그룹장을 넘긴 뒤에 나갈 수 있어요.</p>}
       <FormMessage state={state} />
     </form>
   );
