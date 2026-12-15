@@ -23,23 +23,10 @@ const VIEWS: { key: string; icon: IconName; label: string }[] = [
 export default async function ArchivePage({ params, searchParams }: { params: Promise<{ groupId: string }>; searchParams: Promise<{ plan?: string; view?: string }> }) {
   const { groupId } = await params;
   const { plan: filter, view: rawView } = await searchParams;
-  const { user, role } = await requireMember(groupId);
   const g = `/g/${groupId}`;
   const view = VIEWS.some((v) => v.key === rawView) ? rawView! : "feed";
-
-  const [plans, hasLoose] = await Promise.all([
-    // 기록이 있는 계획만, 최근 기록 순
-    db.plan.findMany({
-      where: { groupId, histories: { some: {} } },
-      select: { id: true, title: true, histories: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
-    }),
-    db.history.count({ where: { groupId, planId: null } }).then((n) => n > 0),
-  ]);
-  plans.sort((a, b) => b.histories[0].createdAt.getTime() - a.histories[0].createdAt.getTime());
-  const active = filter === NO_PLAN || plans.some((p) => p.id === filter) ? filter : undefined;
-
-  const feed = await db.history.findMany({
-    where: { groupId, ...(active === NO_PLAN ? { planId: null } : active ? { planId: active } : {}) },
+  const feedQuery = (f: string | undefined) => db.history.findMany({
+    where: { groupId, ...(f === NO_PLAN ? { planId: null } : f ? { planId: f } : {}) },
     orderBy: [{ pinnedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: 60,
     include: {
@@ -48,6 +35,23 @@ export default async function ArchivePage({ params, searchParams }: { params: Pr
       plan: { select: { id: true, title: true } },
     },
   });
+
+  // 권한 확인 · 필터 목록 · 피드를 동시에 읽음 (멤버가 아니면 requireMember가 404로 끊음)
+  const [{ user, role }, plans, hasLoose, firstFeed] = await Promise.all([
+    requireMember(groupId),
+    // 기록이 있는 계획만, 최근 기록 순
+    db.plan.findMany({
+      where: { groupId, histories: { some: {} } },
+      select: { id: true, title: true, histories: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
+    }),
+    db.history.count({ where: { groupId, planId: null } }).then((n) => n > 0),
+    feedQuery(filter),
+  ]);
+  plans.sort((a, b) => b.histories[0].createdAt.getTime() - a.histories[0].createdAt.getTime());
+  const active = filter === NO_PLAN || plans.some((p) => p.id === filter) ? filter : undefined;
+
+  // 다른 그룹 계획 id 같은 잘못된 필터면 전체로 다시 읽음
+  const feed = active === filter ? firstFeed : await feedQuery(active);
 
   const href = (q: { plan?: string; view?: string }) => {
     const p = new URLSearchParams();

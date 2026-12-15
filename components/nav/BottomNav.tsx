@@ -25,7 +25,7 @@ export function BottomNav({ groupId }: { groupId: string | null }) {
   return (
     <nav
       aria-label="메인 메뉴"
-      className="sl-fade fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 mx-auto flex h-16 max-w-[448px] items-center rounded-full border border-line bg-surface px-[7px] shadow-sl lg:hidden"
+      className="fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 mx-auto flex h-16 max-w-[448px] items-center rounded-full border border-line bg-surface px-[7px] shadow-sl lg:hidden"
     >
       <span
         aria-hidden="true"

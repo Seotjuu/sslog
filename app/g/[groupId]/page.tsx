@@ -6,7 +6,8 @@ import { Icon } from "@/components/ui/Icon";
 import { db } from "@/lib/db";
 import { mediaUrl } from "@/lib/media";
 import { homeData, mediaSummary, myProgress } from "@/lib/queries";
-import { requireMember } from "@/lib/session";
+import { isLeader } from "@/lib/roles";
+import { getSessionUserId, requireMember } from "@/lib/session";
 import { ddayLabel, formatDateTime, formatShort, kst, planPhase } from "@/lib/time";
 import { Calendar } from "./Calendar";
 
@@ -19,8 +20,19 @@ export async function generateMetadata({ params }: { params: Promise<{ groupId: 
 export default async function GroupHome({ params, searchParams }: { params: Promise<{ groupId: string }>; searchParams: Promise<{ view?: string }> }) {
   const { groupId } = await params;
   const { view } = await searchParams;
-  const { user, group } = await requireMember(groupId);
-  const { upcoming, recent } = await homeData(groupId, user.id);
+  // 권한 확인과 데이터 읽기를 동시에 (멤버가 아니면 requireMember가 404로 끊어서 데이터는 안 나감)
+  const [{ group, role }, { upcoming, recent }, calendarPlans, requestCount] = await Promise.all([
+    requireMember(groupId),
+    getSessionUserId().then((uid) => homeData(groupId, uid ?? "")),
+    // 캘린더용: 앞뒤 넉넉히 계획 목록
+    db.plan.findMany({
+      where: { groupId, startsAt: { gte: new Date(Date.now() - 400 * 86400_000), lte: new Date(Date.now() + 400 * 86400_000) } },
+      orderBy: { startsAt: "asc" },
+      select: { id: true, title: true, startsAt: true, place: true },
+    }),
+    db.joinRequest.count({ where: { groupId } }),
+  ]);
+  const pendingJoins = isLeader(role) ? requestCount : 0;
   const g = `/g/${groupId}`;
   const today = upcoming.find((p) => planPhase(p.startsAt) === "today");
   const next = upcoming.find((p) => planPhase(p.startsAt) === "prep");
@@ -28,12 +40,6 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
   const canAdd = true; // 모든 멤버가 계획을 만들 수 있음
   const isCalendar = view === "calendar";
 
-  // 캘린더용: 앞뒤 넉넉히 계획 목록
-  const calendarPlans = await db.plan.findMany({
-    where: { groupId, startsAt: { gte: new Date(Date.now() - 400 * 86400_000), lte: new Date(Date.now() + 400 * 86400_000) } },
-    orderBy: { startsAt: "asc" },
-    select: { id: true, title: true, startsAt: true, place: true },
-  });
   const calItems = calendarPlans.map((p) => ({ id: p.id, title: p.title, place: p.place, iso: p.startsAt.toISOString(), phase: planPhase(p.startsAt) }));
 
   const header = (
@@ -54,6 +60,16 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
 
   const list = (
     <div className="flex flex-col gap-4 lg:gap-6">
+      {pendingJoins > 0 && (
+        <Link href={`${g}/manage`} className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-3.5 py-3 text-fg no-underline">
+          <span className="flex size-9 items-center justify-center rounded-[10px] bg-accent-tint text-accent-text"><Icon name="group" size={18} /></span>
+          <span className="flex grow flex-col">
+            <span className="text-sm font-bold">가입 요청 {pendingJoins}건</span>
+            <span className="text-xs text-fg-2">그룹 관리에서 승인하거나 거절할 수 있어요</span>
+          </span>
+          <Icon name="next" size={18} stroke={2.2} className="text-fg-3" />
+        </Link>
+      )}
       {today && (
         <Link href={`${g}/plans/${today.id}`} className="flex items-center gap-3 rounded-[14px] bg-accent-tint px-3.5 py-3 text-fg no-underline">
           <span className="flex size-9 items-center justify-center rounded-[10px] bg-accent text-on-accent"><Icon name="camera" size={18} /></span>

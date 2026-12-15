@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { leaveGroup, renameGroup } from "@/app/actions/groups";
+import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { leaveGroup, renameGroup, setGroupPrivate } from "@/app/actions/groups";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { Icon } from "@/components/ui/Icon";
 import { SubmitButton } from "@/components/ui/SubmitButton";
@@ -50,6 +50,32 @@ export function RenameForm({ groupId, name }: { groupId: string; name: string })
       </div>
       <FormMessage state={state} />
     </form>
+  );
+}
+
+/** 비공개 그룹 켜고 끄기 (그룹장) */
+export function PrivateSwitch({ groupId, value }: { groupId: string; value: boolean }) {
+  const [on, setOn] = useOptimistic(value);
+  const [, start] = useTransition();
+  const [error, setError] = useState<string>();
+  const toggle = () => start(async () => {
+    setOn(!on);
+    const r = await setGroupPrivate(groupId, !on);
+    setError(r?.error);
+  });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-bold">비공개 그룹</span>
+          <span className="text-xs text-fg-2">초대코드로 들어오려면 그룹장 승인이 필요해요</span>
+        </span>
+        <button type="button" role="switch" aria-checked={on} aria-label="비공개 그룹" onClick={toggle} className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors ${on ? "bg-accent" : "bg-surface-3"}`}>
+          <span className={`absolute left-[3px] top-[3px] size-[22px] rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
+        </button>
+      </div>
+      {error && <p role="alert" className="m-0 text-[13px] font-medium text-danger">{error}</p>}
+    </div>
   );
 }
 

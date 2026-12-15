@@ -36,6 +36,7 @@ model User {
   personalItems PersonalItem[]
   memos         Memo[]
   histories     History[]
+  joinRequests  JoinRequest[]
 }
 
 model Account {
@@ -86,12 +87,14 @@ model Group {
   id          String       @id @default(cuid())
   name        String
   inviteCode  String       @unique // 6자리, 만료 · 재발급 없음
+  private     Boolean      @default(false) // 비공개: 초대코드로 들어와도 그룹장 승인이 있어야 들어옴
   createdById String?
   createdBy   User?        @relation("GroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime     @default(now())
   memberships Membership[]
   plans       Plan[]
   histories   History[]
+  joinRequests JoinRequest[]
 }
 
 model Membership {
@@ -103,6 +106,19 @@ model Membership {
   lastVisitedAt DateTime @default(now())
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+  @@index([groupId])
+}
+
+/// 비공개 그룹 가입 요청 (그룹장이 승인하면 Membership으로 바뀜)
+model JoinRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@unique([userId, groupId])
   @@index([groupId])

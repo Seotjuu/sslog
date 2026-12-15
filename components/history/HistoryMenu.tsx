@@ -47,7 +47,7 @@ export function HistoryMenu({ historyId, pinned, editHref, canDelete }: Props) {
         <Icon name="more" size={22} stroke={3} />
       </button>
       {open && (
-        <div role="menu" className="sl-up absolute right-0 top-10 z-20 flex w-44 flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-sl">
+        <div role="menu" className="sl-up absolute right-0 top-10 z-40 flex w-44 flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-sl">
           {editHref && (
             <Link href={editHref} role="menuitem" className={row} onClick={() => setOpen(false)}>{icon("edit")}수정</Link>
           )}
