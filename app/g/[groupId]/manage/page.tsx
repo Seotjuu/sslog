@@ -13,13 +13,11 @@ export const metadata: Metadata = { title: "그룹 관리" };
 
 const ROLE_STYLE = { LEADER: "bg-accent text-on-accent", WRITER: "bg-surface-2 text-fg-2", MEMBER: "bg-surface-2 text-fg-2" } as const;
 
-export default async function ManagePage({ params, searchParams }: { params: Promise<{ groupId: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function ManagePage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
-  const { tab = "members" } = await searchParams;
   const { user, group, role } = await requireMember(groupId);
   const leader = isLeader(role);
   const members = await db.membership.findMany({ where: { groupId }, include: { user: true }, orderBy: [{ role: "asc" }, { joinedAt: "asc" }] });
-  const show = (t: string) => (tab === t ? "" : "hidden lg:flex");
 
   return (
     <Page wide>
@@ -27,7 +25,7 @@ export default async function ManagePage({ params, searchParams }: { params: Pro
       <p className="-mt-2 m-0 text-sm text-fg-2">{leader ? "그룹장 넘기기와 내보내기는 그룹장만 할 수 있어요" : `${group.name} · 멤버 ${members.length}명`}</p>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <section className={`min-w-0 grow flex-col gap-3 ${tab === "members" ? "flex" : "hidden lg:flex"}`}>
+        <section className="flex min-w-0 grow flex-col gap-3">
           <h2 className="m-0 text-[17px] font-bold">멤버 {members.length}</h2>
           <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-surface p-0">
             {members.map((m) => {
@@ -59,13 +57,13 @@ export default async function ManagePage({ params, searchParams }: { params: Pro
         </section>
 
         <aside className="flex flex-col gap-4 lg:w-[340px] lg:shrink-0">
-          <section className={`flex-col gap-3.5 rounded-[20px] bg-surface p-5 ${show("invite")} ${tab === "invite" ? "flex" : ""}`}>
+          <section className="flex flex-col gap-3.5 rounded-[20px] bg-surface p-5">
             <h2 className="m-0 text-[15px] font-bold">초대코드</h2>
             <span className="text-[34px] font-black tracking-[0.18em]">{group.inviteCode}</span>
             <span className="text-[13px] text-fg-2">이 코드를 받은 친구는 바로 그룹에 들어와요. 들어오면 지난 기록이 모두 보여요.</span>
             <InviteActions code={group.inviteCode} groupName={group.name} />
           </section>
-          <section className={`flex-col gap-4 rounded-[20px] bg-surface p-5 ${show("settings")} ${tab === "settings" ? "flex" : ""}`}>
+          <section className="flex flex-col gap-4 rounded-[20px] bg-surface p-5">
             <h2 className="m-0 text-[15px] font-bold">그룹 설정</h2>
             {leader ? <RenameForm groupId={groupId} name={group.name} /> : <p className="m-0 text-sm text-fg-2">그룹 이름은 그룹장이 바꿀 수 있어요.</p>}
             <LeaveForm groupId={groupId} isLeader={leader} alone={members.length === 1} />

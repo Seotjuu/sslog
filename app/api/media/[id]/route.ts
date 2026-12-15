@@ -10,9 +10,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const userId = session?.user?.id;
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
-  const media = await db.media.findUnique({ where: { id }, include: { history: { select: { plan: { select: { groupId: true } } } } } });
+  const media = await db.media.findUnique({ where: { id }, include: { history: { select: { groupId: true } } } });
   if (!media) return new Response("Not found", { status: 404 });
-  const member = await db.membership.findUnique({ where: { userId_groupId: { userId, groupId: media.history.plan.groupId } }, select: { id: true } });
+  const member = await db.membership.findUnique({ where: { userId_groupId: { userId, groupId: media.history.groupId } }, select: { id: true } });
   if (!member) return new Response("Not found", { status: 404 });
 
   // 배포: 멤버 확인 후 30분짜리 서명 주소로 넘김 (영상 탐색 · 큰 파일도 저장소가 직접 전송)

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Page } from "@/components/nav/AppShell";
+import { NewPostMenu } from "@/components/NewPostMenu";
 import { tint } from "@/components/ui/Brand";
 import { Icon } from "@/components/ui/Icon";
 import { db } from "@/lib/db";
@@ -46,11 +47,7 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
           <Link href={g} aria-current={!isCalendar ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-[13px] no-underline ${!isCalendar ? "bg-surface font-bold text-fg" : "font-medium text-fg-2"}`}>목록</Link>
           <Link href={`${g}?view=calendar`} aria-current={isCalendar ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-[13px] no-underline ${isCalendar ? "bg-surface font-bold text-fg" : "font-medium text-fg-2"}`}>캘린더</Link>
         </nav>
-        {canAdd && (
-          <Link href={`${g}/plans/new`} className="hidden h-[46px] items-center gap-1.5 rounded-xl bg-accent px-4 text-[15px] font-bold text-on-accent no-underline lg:flex">
-            <Icon name="plus" size={18} />새 계획
-          </Link>
-        )}
+        {canAdd && <NewPostMenu groupId={groupId} variant="button" />}
       </div>
     </div>
   );
@@ -73,7 +70,7 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
         {!next && rest.length === 0 && (
           <div className="flex flex-col items-center gap-1 rounded-[18px] bg-surface px-4 py-8 text-center">
             <span className="text-[15px] font-bold">아직 다가오는 계획이 없어요</span>
-            <span className="text-[13px] text-fg-2">{canAdd ? "+ 버튼으로 첫 계획을 만들어 보세요" : ""}</span>
+            <span className="text-[13px] text-fg-2">{canAdd ? "+ 버튼으로 첫 계획이나 추억을 남겨 보세요" : ""}</span>
           </div>
         )}
         {next && <NextCard plan={next} href={`${g}/plans/${next.id}`} />}
@@ -98,7 +95,6 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
       <section className="flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between">
           <h2 className="m-0 text-[15px] font-bold lg:text-[17px]">최근 추억</h2>
-          <Link href={`${g}/archive`} className="text-[13px] text-accent-text">보관함 보기</Link>
         </div>
         {recent.length === 0 ? (
           <p className="m-0 rounded-[14px] bg-surface px-4 py-5 text-center text-[13px] text-fg-2">지난 계획이 생기면 여기에 모여요</p>
@@ -134,11 +130,7 @@ export default async function GroupHome({ params, searchParams }: { params: Prom
           <Calendar groupId={groupId} plans={calItems} />
         </div>
       </div>
-      {canAdd && (
-        <Link href={`${g}/plans/new`} aria-label="계획 추가" className="shadow-accent fixed bottom-[calc(max(16px,env(safe-area-inset-bottom))+80px)] right-5 z-20 flex size-14 items-center justify-center rounded-full bg-accent text-on-accent lg:hidden">
-          <Icon name="plus" size={24} stroke={2.4} />
-        </Link>
-      )}
+      {canAdd && <NewPostMenu groupId={groupId} variant="fab" />}
     </Page>
   );
 }

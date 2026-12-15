@@ -5,8 +5,8 @@ import { Icon } from "@/components/ui/Icon";
 
 type Item = { id: string; kind: "IMAGE" | "VIDEO"; url: string };
 
-/** 인스타그램처럼 옆으로 넘기는 사진 · 영상. 첫 사진의 비율로 높이를 맞춤 */
-export function MediaCarousel({ items }: { items: Item[] }) {
+/** 인스타그램처럼 옆으로 넘기는 사진 · 영상. 기본은 첫 사진 비율, square 면 모두 정사각형으로 채움 */
+export function MediaCarousel({ items, square = false }: { items: Item[]; square?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [ratio, setRatio] = useState<number | null>(null);
@@ -23,12 +23,12 @@ export function MediaCarousel({ items }: { items: Item[] }) {
         ref={track}
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
         className="flex snap-x snap-mandatory overflow-x-auto rounded-xl bg-surface-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ aspectRatio: ratio ?? 4 / 5 }}
+        style={{ aspectRatio: square ? 1 : (ratio ?? 4 / 5) }}
         aria-label={`사진 · 영상 ${items.length}개`}
       >
         {items.map((m, i) =>
           m.kind === "VIDEO" ? (
-            <video key={m.id} src={m.url} controls playsInline preload="metadata" className="size-full shrink-0 snap-center bg-black object-contain" />
+            <video key={m.id} src={m.url} controls playsInline preload="metadata" className={`size-full shrink-0 snap-center bg-black ${square ? "object-cover" : "object-contain"}`} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -36,8 +36,8 @@ export function MediaCarousel({ items }: { items: Item[] }) {
               src={m.url}
               alt={`${i + 1}번째 사진`}
               loading={i === 0 ? "eager" : "lazy"}
-              onLoad={i === items.findIndex((x) => x.kind === "IMAGE") ? (e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight) : undefined}
-              className="size-full shrink-0 snap-center object-contain"
+              onLoad={!square && i === items.findIndex((x) => x.kind === "IMAGE") ? (e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight) : undefined}
+              className={`size-full shrink-0 snap-center ${square ? "object-cover" : "object-contain"}`}
             />
           ),
         )}

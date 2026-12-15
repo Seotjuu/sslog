@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteHistory } from "@/app/actions/me";
 import { addMemo, addPersonalItem, deleteMemo, deletePersonalItem, deletePlan, togglePersonalItem, togglePlanItem } from "@/app/actions/plans";
-import { MediaCarousel } from "@/components/MediaCarousel";
+import { HistoryCard } from "@/components/history/HistoryCard";
 import { Page } from "@/components/nav/AppShell";
 import { Avatar } from "@/components/ui/Brand";
 import { Icon } from "@/components/ui/Icon";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { db } from "@/lib/db";
-import { mediaUrl } from "@/lib/media";
 import { canDeletePlan, canEditPlan, isLeader } from "@/lib/roles";
 import { requireMember } from "@/lib/session";
 import { ddayLabel, formatDateTime, planPhase, relativeTime, type Phase } from "@/lib/time";
@@ -126,22 +124,7 @@ export default async function PlanPage({ params }: { params: Promise<{ groupId: 
         </div>
       )}
       {plan.histories.map((h) => (
-        <article key={h.id} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4">
-          <div className="flex items-center gap-2.5">
-            <Avatar name={h.user?.name ?? "탈퇴"} image={h.user?.image} id={h.user?.id} size={36} />
-            <span className="flex grow flex-col">
-              <span className="text-sm font-bold">{h.user?.name ?? "탈퇴한 멤버"}</span>
-              <span className="text-xs text-fg-2">{relativeTime(h.createdAt)}{h.media.length ? ` · 사진 · 영상 ${h.media.length}` : ""}</span>
-            </span>
-            {(h.userId === user.id || isLeader(role)) && (
-              <form action={deleteHistory.bind(null, h.id)}>
-                <ConfirmButton message="이 히스토리를 삭제할까요? 사진 · 영상도 함께 지워져요." aria-label="히스토리 삭제" className="flex size-9 items-center justify-center text-fg-3"><Icon name="trash" size={18} /></ConfirmButton>
-              </form>
-            )}
-          </div>
-          {h.media.length > 0 && <MediaCarousel items={h.media.map((m) => ({ id: m.id, kind: m.kind, url: mediaUrl(m.id) }))} />}
-          {h.text && <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{h.text}</p>}
-        </article>
+        <HistoryCard key={h.id} h={h} canDelete={h.userId === user.id || isLeader(role)} />
       ))}
     </section>
   );

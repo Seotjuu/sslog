@@ -30,8 +30,22 @@ function readDuration(url: string) {
   });
 }
 
-/** uploadPrefix 가 있으면(배포) 브라우저가 Vercel Blob으로 바로 올리고, 없으면(로컬) 서버로 파일째 보냄 */
-export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { planId: string; planTitle: string; backHref: string; uploadPrefix: string | null }) {
+type Props = {
+  title: string;
+  /** 제목 아래 한 줄 (계획 이름 등) */
+  subtitle?: string;
+  backHref: string;
+  /** 글 · 파일 목록을 받는 API */
+  endpoint: string;
+  /** Blob 직접 업로드 토큰을 받는 API */
+  uploadUrl: string;
+  /** 있으면(배포) 브라우저가 Vercel Blob으로 바로 올리고, 없으면(로컬) 서버로 파일째 보냄 */
+  uploadPrefix: string | null;
+  placeholder?: string;
+};
+
+/** 계획 히스토리 · 추억 올리기 공용 폼 */
+export function HistoryForm({ title, subtitle, backHref, endpoint, uploadUrl, uploadPrefix, placeholder = "오늘 어땠나요?" }: Props) {
   const router = useRouter();
   const album = useRef<HTMLInputElement>(null);
   const photoCam = useRef<HTMLInputElement>(null);
@@ -132,7 +146,7 @@ export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { pla
           const ext = IMAGE_TYPES[file.type] ?? VIDEO_TYPES[file.type] ?? file.name.split(".").pop() ?? "bin";
           const blob = await upload(`${uploadPrefix}${crypto.randomUUID()}.${ext}`, file, {
             access: "private",
-            handleUploadUrl: `/api/plans/${planId}/uploads`,
+            handleUploadUrl: uploadUrl,
             contentType: file.type,
             multipart: file.size > 20 * 1024 * 1024,
             onUploadProgress: (p) => {
@@ -142,7 +156,7 @@ export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { pla
           });
           uploaded.push({ pathname: blob.pathname, duration });
         }
-        const res = await fetch(`/api/plans/${planId}/histories`, {
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ text, files: uploaded }),
@@ -162,7 +176,7 @@ export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { pla
     fd.set("text", text);
     for (const f of files) { fd.append("files", f.file); fd.append("durations", String(f.duration ?? 0)); }
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/plans/${planId}/histories`);
+    xhr.open("POST", endpoint);
     xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) setStatus({ step: "upload", pct: Math.round((ev.loaded / ev.total) * 100) }); };
     xhr.onload = () => {
       const res = (() => { try { return JSON.parse(xhr.responseText); } catch { return {}; } })();
@@ -182,11 +196,11 @@ export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { pla
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <div className="sticky top-0 z-10 -mx-5 flex h-14 items-center justify-between border-b border-line bg-bg px-3 lg:static lg:mx-0 lg:border-0 lg:px-0">
         <Link href={backHref} aria-label="닫기" className="flex size-11 items-center justify-center text-fg"><Icon name="close" size={22} stroke={2.2} /></Link>
-        <h1 className="m-0 text-[17px] font-bold">히스토리 남기기</h1>
+        <h1 className="m-0 text-[17px] font-bold">{title}</h1>
         <button type="submit" disabled={busy} className="h-11 cursor-pointer px-2 text-[15px] font-bold text-accent-text disabled:opacity-50">{busy ? "…" : "올리기"}</button>
       </div>
 
-      <p className="m-0 text-[13px] text-fg-2">{planTitle}</p>
+      {subtitle && <p className="m-0 text-[13px] text-fg-2">{subtitle}</p>}
 
       {current && (
         <section aria-label="사진 편집" className="sl-up flex flex-col gap-3">
@@ -268,7 +282,7 @@ export function HistoryForm({ planId, planTitle, backHref, uploadPrefix }: { pla
 
       <label className="flex flex-col gap-2">
         <span className="text-[13px] font-bold text-fg-2">한 줄 남기기</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000} placeholder="오늘 어땠나요?" className="resize-none rounded-xl border border-line px-3.5 py-3 text-[15px] leading-relaxed" />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000} placeholder={placeholder} className="resize-none rounded-xl border border-line px-3.5 py-3 text-[15px] leading-relaxed" />
       </label>
 
       {error && <p role="alert" className="m-0 text-[13px] font-medium text-danger">{error}</p>}

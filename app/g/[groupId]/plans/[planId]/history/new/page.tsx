@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Page } from "@/components/nav/AppShell";
+import { HistoryForm } from "@/components/history/HistoryForm";
 import { db } from "@/lib/db";
+import { uploadPrefix } from "@/lib/history-upload";
 import { requireMember } from "@/lib/session";
 import { blobEnabled } from "@/lib/storage";
 import { planPhase } from "@/lib/time";
-import { HistoryForm } from "./HistoryForm";
 
 export const metadata: Metadata = { title: "히스토리 남기기" };
 
@@ -18,7 +19,14 @@ export default async function NewHistoryPage({ params }: { params: Promise<{ gro
   if (planPhase(plan.startsAt) === "prep") redirect(back);
   return (
     <Page>
-      <HistoryForm planId={plan.id} planTitle={plan.title} backHref={back} uploadPrefix={blobEnabled ? `${groupId}/${plan.id}/${user.id}/` : null} />
+      <HistoryForm
+        title="히스토리 남기기"
+        subtitle={plan.title}
+        backHref={back}
+        endpoint={`/api/plans/${plan.id}/histories`}
+        uploadUrl={`/api/plans/${plan.id}/uploads`}
+        uploadPrefix={blobEnabled ? uploadPrefix(groupId, plan.id, user.id) : null}
+      />
     </Page>
   );
 }
