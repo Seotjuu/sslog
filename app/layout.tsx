@@ -8,11 +8,32 @@ import "./globals.css";
 const noto = Noto_Sans_KR({ subsets: ["latin"], weight: ["400", "500", "700", "900"], variable: "--font-noto", display: "swap" });
 const fredoka = Fredoka({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-fredoka", display: "swap" });
 
+const SITE_NAME = "sslog";
+const TAGLINE = "우리끼리 쓰는 일정 · 추억 기록장";
+const DESCRIPTION = "약속부터 추억까지, 우리 그룹만의 공간. 친구들과 계획을 세우고 사진 · 영상으로 추억을 남겨요.";
+// 링크 미리보기 이미지 주소를 만들 기준 (운영 주소, 없으면 로컬)
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : `http://localhost:${process.env.PORT ?? 3000}`;
+
 export const metadata: Metadata = {
-  title: { default: "sslog", template: "%s · sslog" },
-  description: "우리끼리 쓰는 일정 · 추억 기록장",
-  applicationName: "sslog",
-  appleWebApp: { capable: true, title: "sslog", statusBarStyle: "default" },
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${SITE_NAME} · ${TAGLINE}`, template: `%s · ${SITE_NAME}` },
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: ["그룹 일정", "약속", "추억", "사진 공유", "친구", "모임", "기록장"],
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+  // 카카오톡 · 슬랙 · 문자 등 링크 미리보기 (사진은 app/opengraph-image.png)
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+    url: "/",
+    title: `${SITE_NAME} · ${TAGLINE}`,
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: `${SITE_NAME} · ${TAGLINE}`, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {

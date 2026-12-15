@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SSLOG",
-    short_name: "SSLOG",
+    name: "sslog · 우리끼리 쓰는 일정 · 추억 기록장",
+    short_name: "sslog",
     description: "약속부터 추억까지, 우리 그룹만의 공간",
     start_url: "/",
     display: "standalone",
