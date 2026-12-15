@@ -16,6 +16,8 @@ const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : `http://localhost:${process.env.PORT ?? 3000}`;
 
+const OG_IMAGE = { url: "/og.png", width: 1200, height: 630, type: "image/png", alt: `${SITE_NAME} · ${TAGLINE}` };
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${SITE_NAME} · ${TAGLINE}`, template: `%s · ${SITE_NAME}` },
@@ -24,7 +26,7 @@ export const metadata: Metadata = {
   keywords: ["그룹 일정", "약속", "추억", "사진 공유", "친구", "모임", "기록장"],
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
-  // 카카오톡 · 슬랙 · 문자 등 링크 미리보기 (사진은 app/opengraph-image.png)
+  // 카카오톡 · 슬랙 · 문자 등 링크 미리보기. 사진은 쿼리 없는 고정 주소(public/og.png)로 둬야 카카오 스크랩이 안정적
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
@@ -32,8 +34,9 @@ export const metadata: Metadata = {
     url: "/",
     title: `${SITE_NAME} · ${TAGLINE}`,
     description: DESCRIPTION,
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: `${SITE_NAME} · ${TAGLINE}`, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: `${SITE_NAME} · ${TAGLINE}`, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
 export const viewport: Viewport = {
